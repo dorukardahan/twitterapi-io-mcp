@@ -1,3 +1,10 @@
+## [1.7.4](https://github.com/dorukardahan/twitterapi-io-mcp/compare/v1.7.3...v1.7.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* patch critical cross-spawn vulnerability ([7790bdd](https://github.com/dorukardahan/twitterapi-io-mcp/commit/7790bddc1e8ecda1ba64c5d2fdd1546aee06e0ec))
+
 ## Daily sync (2026-12-02)
 
 - Patch cross-spawn from 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m) and refresh release tooling to npm 11.21.3.
