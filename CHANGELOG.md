@@ -1,3 +1,9 @@
+## Daily sync (2026-12-02)
+
+- Patch cross-spawn from 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m) and refresh release tooling to npm 11.21.3.
+- Verify all 76 active endpoints, request parameters, category counts, and skill curl examples.
+- npm 11.21.3 still bundles vulnerable tar, glob and minimatch; development dependency audit findings remain.
+
 ## [1.7.3](https://github.com/dorukardahan/twitterapi-io-mcp/compare/v1.7.2...v1.7.3) (2026-11-13)
 
 
