@@ -1,20 +1,46 @@
 name: Security Audit
 
 on:
+  push:
+  pull_request:
   schedule:
     - cron: "0 3 * * *" # daily at 03:00 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  npm-audit:
+  release-control-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
+      - run: node --test scripts/security/semantic-release.test.mjs scripts/security/audit-installed.test.mjs
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [runtime, full]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
           cache: "npm"
-      - name: Install dependencies
-        run: npm ci
-      - name: Run npm audit
+      - name: Use release npm version
+        run: npm install -g "npm@$(node -p 'require("./package.json").overrides.npm')"
+      - name: Install locked dependencies (including release tools)
+        run: npm ci --include=dev --ignore-scripts --no-audit
+      - name: Audit runtime dependencies
+        if: matrix.scope == 'runtime'
         run: npm audit --omit=dev --audit-level=high
+      # The lockfile-only audit can omit npm's bundled dependencies. Audit the
+      # installed tree as well; do not fix/update dependencies in this job.
+      - name: Audit installed tree including bundled release dependencies
+        if: matrix.scope == 'full'
+        run: node scripts/security/audit-installed.mjs

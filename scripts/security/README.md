@@ -38,3 +38,26 @@ bound to the source commit and both tarball SHA-256 digests. The repository owne
 must post that exact comment on each open blocking issue before a retry can upload.
 Normal automatic releases have no such issue and require no per-version approval.
 Do not close blocking issues to bypass review; successful approved upload closes them.
+
+## Dependency visibility and release exit status
+
+Security Audit runs on pushes, pull requests, daily schedule and manual dispatch.
+Separate matrix jobs report runtime audit and the full installed dependency audit;
+a failure in one does not cancel the other. Both fail at high severity. The full
+scan includes dev tools and npm's bundled dependencies, using the npm version
+pinned by package.json overrides. It installs the lockfile with scripts disabled.
+
+Run `node scripts/security/audit-installed.mjs` after `npm ci --include=dev`.
+The script uses the pinned npm's internal Arborist and AuditReport APIs and forces
+an actual filesystem scan. Ordinary npm audit uses a virtual lockfile tree;
+`--package-lock=false` builds an ideal tree and is not sufficient either. Missing
+bundles, registry errors and incompatible report formats fail closed. When bumping
+npm, verify that this internal API still works and reports bundled packages.
+Existing upstream vulnerabilities are reported, not suppressed or fixed by this
+change. This independent visibility job does not add a release approval gate or
+change the main-push release trigger.
+
+`semantic-release.sh` preserves logs and the original nonzero exit status before
+writing any publish outputs. A successful no-release run explicitly skips upload.
+Test without publishing:
+`node --test scripts/security/semantic-release.test.mjs scripts/security/audit-installed.test.mjs`.
