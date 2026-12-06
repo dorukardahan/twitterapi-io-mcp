@@ -1,3 +1,7 @@
+## 1.7.5
+
+- fix: replace semantic-release with dependency-free release controller
+
 ## [1.7.4](https://github.com/dorukardahan/twitterapi-io-mcp/compare/v1.7.3...v1.7.4) (2026-12-02)
 
 
