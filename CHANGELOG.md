@@ -1,3 +1,7 @@
+## 1.7.7
+
+- fix(security): isolate release preparation from publishing privileges
+
 ## 1.7.6
 
 - fix(release): validate npm 12 pack output schema
