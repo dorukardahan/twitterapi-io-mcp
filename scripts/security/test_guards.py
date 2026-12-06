@@ -1,6 +1,6 @@
 import contextlib, io, json, os, pathlib, subprocess, tarfile, tempfile, unittest
 from secret_guard import Blocked, checked_write, scan, snapshot_index
-from release import validate_names, extract, ci_authorized, verify_npm_artifact, digest
+from release import validate_names, extract, ci_authorized, verify_npm_artifact, digest, pack_result
 class GuardTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.tmp.name)
@@ -48,6 +48,17 @@ class GuardTests(unittest.TestCase):
         for names in [['index.js','memory/note.md'],[],['index.js','index.js']]:
             with self.assertRaises(Blocked):validate_names(names,['index.js'])
         validate_names(['index.js'],['index.js'])
+    def test_pack_json_versions_and_rejections(self):
+        meta={'name':'example','version':'1.0.0'}
+        item={**meta,'filename':'example-1.0.0.tgz','files':[{'path':'index.js'}]}
+        for payload in [[item],{'example':item}]:
+            self.assertEqual(pack_result(json.dumps(payload),meta),item)
+        bad=[[],[item,item],{'other':item},{'example':item,'other':item},
+             [{**item,'version':'2.0.0'}],[{**item,'filename':'../escape.tgz'}],
+             [{**item,'files':[{}]}],None]
+        for payload in bad:
+            with self.subTest(payload=payload),self.assertRaises(Blocked):
+                pack_result(json.dumps(payload),meta)
     def test_tar_path_and_link_rejected(self):
         for name,kind in [('package/../escape',tarfile.REGTYPE),('package/link',tarfile.SYMTYPE)]:
             tarball=self.root/'bad.tgz'

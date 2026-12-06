@@ -15,6 +15,25 @@ def validate_names(names, allowed):
         p=pathlib.PurePosixPath(name)
         if p.is_absolute() or '..' in p.parts or any(x in ('memory','reports','.git') for x in p.parts): raise Blocked('Unsafe package path')
 
+def pack_result(raw, meta):
+    """Accept npm 11 array and npm 12 name-keyed JSON, rejecting ambiguity."""
+    result=json.loads(raw)
+    if isinstance(result,dict):
+        if set(result)!={meta['name']}: raise Blocked('Unexpected npm pack package keys')
+        result=[result[meta['name']]]
+    if not isinstance(result,list) or len(result)!=1 or not isinstance(result[0],dict):
+        raise Blocked('Expected exactly one npm pack result')
+    item=result[0]
+    if item.get('name')!=meta['name'] or item.get('version')!=meta['version']:
+        raise Blocked('npm pack metadata mismatch')
+    filename=item.get('filename')
+    if not isinstance(filename,str) or not filename.endswith('.tgz') or pathlib.PurePosixPath(filename).name!=filename or '\\' in filename:
+        raise Blocked('Unsafe npm pack filename')
+    entries=item.get('files')
+    if not isinstance(entries,list) or not all(isinstance(f,dict) and isinstance(f.get('path'),str) for f in entries):
+        raise Blocked('Invalid npm pack file manifest')
+    return item
+
 def extract(tarball, target):
     with tarfile.open(tarball,'r:gz') as tar:
         names=[]
@@ -73,9 +92,9 @@ def main():
                 run(['npm','ci','--include=dev','--ignore-scripts'],src)
                 if policy.get('prepublish'):run(['npm','run','prepublishOnly'],pkg)
                 meta=json.loads((pkg/'package.json').read_text())
-                dry=json.loads(run(['npm','pack','--dry-run','--json','--ignore-scripts'],pkg))[0]
+                dry=pack_result(run(['npm','pack','--dry-run','--json','--ignore-scripts'],pkg),meta)
                 names=sorted(f['path'] for f in dry['files']);validate_names(names,policy['files'])
-                packed=json.loads(run(['npm','pack','--json','--ignore-scripts','--pack-destination',str(out)],pkg))[0]
+                packed=pack_result(run(['npm','pack','--json','--ignore-scripts','--pack-destination',str(out)],pkg),meta)
                 tarball=out/packed['filename']
                 unpacked=pathlib.Path(tmp)/'unpacked';unpacked.mkdir()
                 if extract(tarball,unpacked)!=names:raise Blocked('Dry-run/actual tar mismatch')
