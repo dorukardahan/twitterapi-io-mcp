@@ -97,8 +97,10 @@ actual installed trees, not only the top-level npm version or advisory totals.
 
 Release installs disable lifecycle scripts; tests and the guarded prepublish check
 still run explicitly. Release job permissions are scoped: version/tag creation gets
-contents write, npm upload gets contents read, issues write and OIDC, and registry
-upload gets contents read and OIDC. Audit checkouts do not persist Git credentials.
+contents write after read-only validation. Package preparation runs on a separate
+read-only runner; npm upload gets contents read, issues read and OIDC. Issue
+notifications use a separate issues-write job, and registry upload gets contents
+read and OIDC. Audit checkouts do not persist Git credentials.
 Jobs have time limits to bound hangs. None of these measures patches archive
 extraction vulnerabilities or makes a malicious tarball safe; lockfile integrity
 also does not establish that the originally locked package is benign.
@@ -113,3 +115,24 @@ versions against the current advisory ranges, including:
 
 The daily toolchain audit remains enabled and fails on high findings. Successful
 project audits and publication are not evidence that the CLI is vulnerability-free.
+
+## Isolated release jobs
+
+Dependency installation, application tests and package preparation execute without
+OIDC or repository write permissions. The release controller runs only dependency-free
+code after validation of the triggering commit. Its exact checkout and freshness check
+prevent releasing an unvalidated newer main commit.
+
+The npm publisher receives same-run checked artifacts on a fresh runner. It does not
+install project dependencies, pack source, or run project lifecycle scripts. Both
+artifacts are verified before either upload, then each upload rechecks its artifact.
+Commit, identity, exact allowlist, digest and secret checks remain mandatory. Recovery
+still requires an owner comment bound to the exact commit and both digests. Preparation
+or publication failure is reported by the separate issue-management job.
+
+The official pinned npm CLI bootstrap still occurs in the publisher. This leaves an
+upstream toolchain extraction surface; isolation is not a claim that npm is patched.
+The Python package verifier limits compressed size and total declared extracted size
+to 64 MiB, individual members to 32 MiB and members to 1,000. These bounds protect
+our artifact verification, not npm dependency extraction, and are not a general
+sandbox or an absolute memory/CPU bound for every malformed archive header.

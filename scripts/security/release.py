@@ -6,8 +6,15 @@ import argparse, hashlib, json, os, pathlib, shutil, sys, tarfile, tempfile
 from secret_guard import Blocked, run, scan
 HERE=pathlib.Path(__file__).resolve().parent
 ROOT=HERE.parent.parent
+MAX_ARCHIVE_BYTES=64*1024*1024
+MAX_MEMBER_BYTES=32*1024*1024
+MAX_ARCHIVE_MEMBERS=1000
 
-def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+def digest(path):
+    h=hashlib.sha256()
+    with path.open('rb') as source:
+        for chunk in iter(lambda:source.read(1024*1024),b''): h.update(chunk)
+    return h.hexdigest()
 def files(folder): return sorted(str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file())
 def validate_names(names, allowed):
     if len(names)!=len(set(names)) or set(names)!=set(allowed): raise Blocked('Package manifest differs from exact allowlist; owner review required')
@@ -35,9 +42,13 @@ def pack_result(raw, meta):
     return item
 
 def extract(tarball, target):
-    with tarfile.open(tarball,'r:gz') as tar:
-        names=[]
-        for m in tar.getmembers():
+    if tarball.stat().st_size>MAX_ARCHIVE_BYTES: raise Blocked('Compressed package exceeds size limit')
+    with tarfile.open(tarball,'r|gz') as tar:
+        names=[];total=0
+        for count,m in enumerate(tar,1):
+            total+=m.size
+            if count>MAX_ARCHIVE_MEMBERS or m.size>MAX_MEMBER_BYTES or total>MAX_ARCHIVE_BYTES:
+                raise Blocked('Package exceeds extraction limits')
             p=pathlib.PurePosixPath(m.name)
             if p.is_absolute() or '..' in p.parts or not p.parts or p.parts[0]!='package': raise Blocked('Unsafe tar member')
             if m.isdir(): continue
@@ -67,7 +78,7 @@ def ci_authorized(policy):
         raise Blocked('Manual publish requires protected environment owner approval')
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('mode',choices=['prepare','publish']);p.add_argument('--package',required=True);p.add_argument('--output',required=True);p.add_argument('--clawhub-root');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('mode',choices=['prepare','verify','publish']);p.add_argument('--package',required=True);p.add_argument('--output',required=True);p.add_argument('--clawhub-root');a=p.parse_args()
     policies=json.loads((HERE/'release-policy.json').read_text()); policy=policies[a.package]
     out=pathlib.Path(a.output).resolve()
     if out==ROOT or ROOT in out.parents: raise Blocked('Artifact must be outside source checkout')
@@ -116,13 +127,16 @@ def main():
             (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
             print(json.dumps(manifest,indent=2))
     else:
-        ci_authorized(policy)
+        if a.mode=='publish': ci_authorized(policy)
+        if run(['git','status','--porcelain','--untracked-files=all'],ROOT).strip(): raise Blocked('Source checkout not clean')
         manifest=json.loads((out/'manifest.json').read_text())
         if manifest['package']!=a.package or manifest['repository']!=policy['repository'] or manifest['registry']!=policy['registry']:raise Blocked('Artifact identity mismatch')
         if manifest['commit']!=run(['git','rev-parse','HEAD'],ROOT).decode().strip():raise Blocked('Artifact commit mismatch')
         validate_names(manifest['files'],policy['files'])
         if policy['registry']=='npm':
             artifact=verify_npm_artifact(out,manifest,policy,a.package)
+            if a.mode=='verify':
+                print('Checked artifact verified');return
             run(['npm','publish',str(artifact),'--ignore-scripts','--provenance','--access','public'],ROOT)
         else:
             if not a.clawhub_root:raise Blocked('Reviewed ClawHub CLI root required')
@@ -131,6 +145,8 @@ def main():
             scan(staged)
             report=json.loads(run(['node',str(ROOT/'scripts/check-clawhub-package.mjs'),str(staged),a.clawhub_root],ROOT))
             validate_names([f['path'] for f in report['files']],policy['files'])
+            if a.mode=='verify':
+                print('Checked artifact verified');return
             run(['node',str(pathlib.Path(a.clawhub_root)/'bin/clawdhub.js'),'skill','publish',str(staged),'--slug',a.package,'--owner',policy['repository'].split('/')[0],'--version',manifest['version'],'--source-repo',policy['repository'],'--source-commit',manifest['commit'],'--json'],ROOT)
         print('Checked artifact published')
 if __name__=='__main__':

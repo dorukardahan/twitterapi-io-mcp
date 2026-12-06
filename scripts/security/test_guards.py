@@ -1,3 +1,5 @@
+from unittest.mock import patch
+import release
 import contextlib, io, json, os, pathlib, subprocess, tarfile, tempfile, unittest
 from secret_guard import Blocked, checked_write, scan, snapshot_index
 from release import validate_names, extract, ci_authorized, verify_npm_artifact, digest, pack_result
@@ -65,6 +67,29 @@ class GuardTests(unittest.TestCase):
             with tarfile.open(tarball,'w:gz') as t:
                 info=tarfile.TarInfo(name);info.type=kind;t.addfile(info)
             with self.assertRaises(Blocked):extract(tarball,self.root/'out')
+    def test_verify_mode_checks_identity_without_upload(self):
+        manifest={'package':'twitterapi-io-mcp','repository':'dorukardahan/twitterapi-io-mcp',
+                  'registry':'npm','commit':'abc','files':[]}
+        (self.root/'manifest.json').write_text(json.dumps(manifest))
+        args=['release.py','verify','--package','twitterapi-io-mcp','--output',str(self.root)]
+        with patch('sys.argv',args),patch('release.run',side_effect=[b'',b'abc']),patch('release.validate_names'),patch('release.verify_npm_artifact') as verify,patch('release.ci_authorized') as auth:
+            release.main()
+            verify.assert_called_once();auth.assert_not_called()
+        for responses in [[b'dirty'],[b'',b'wrong-commit']]:
+            with patch('sys.argv',args),patch('release.run',side_effect=responses),patch('release.verify_npm_artifact') as verify,self.assertRaises(Blocked):
+                release.main()
+            verify.assert_not_called()
+    def test_extraction_resource_limits(self):
+        tarball=self.root/'limits.tgz'
+        with tarfile.open(tarball,'w:gz') as t:
+            for i in range(3):
+                info=tarfile.TarInfo('package/file'+str(i));info.size=10000
+                t.addfile(info,io.BytesIO(b'0'*10000))
+        for limit,value in [('MAX_ARCHIVE_BYTES',16),('MAX_ARCHIVE_BYTES',25000),('MAX_MEMBER_BYTES',4000),('MAX_ARCHIVE_MEMBERS',2)]:
+            with self.subTest(limit=limit),patch('release.'+limit,value),self.assertRaises(Blocked):
+                extract(tarball,self.root/'out')
+        with patch('release.MAX_ARCHIVE_BYTES',40000),patch('release.MAX_MEMBER_BYTES',12000):
+            self.assertEqual(len(extract(tarball,self.root/'valid')),3)
     def test_symlink_rejected(self):
         (self.root/'link').symlink_to('/dev/null')
         with self.assertRaises(Blocked):scan(self.root)

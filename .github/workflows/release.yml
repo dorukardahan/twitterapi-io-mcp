@@ -13,20 +13,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  # Project dependencies and tests never execute with release credentials.
+  validate:
     permissions:
-      contents: write
+      contents: read
     timeout-minutes: 15
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    outputs:
-      new_release_published: ${{ steps.release.outputs.new_release_published }}
-      new_release_version: ${{ steps.release.outputs.new_release_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -45,7 +43,31 @@ jobs:
       - name: Run tests
         run: |
           npm test
-          node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs
+          node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs scripts/security/release-isolation.test.mjs
+
+  release:
+    needs: validate
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      new_release_published: ${{ steps.release.outputs.new_release_published }}
+      new_release_version: ${{ steps.release.outputs.new_release_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
 
       - name: Install pinned secret scanner
         run: |
@@ -60,15 +82,15 @@ jobs:
           gh auth setup-git
           node scripts/release.mjs
 
-  publish-npm:
+  prepare:
     permissions:
       contents: read
-      issues: write
-      id-token: write
     timeout-minutes: 15
     needs: release
     if: needs.release.outputs.new_release_published == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      artifact_id: ${{ steps.artifacts.outputs.artifact-id }}
     steps:
       - name: Checkout exact release tag
         uses: actions/checkout@v7
@@ -101,6 +123,62 @@ jobs:
           node --test scripts/security/recovery.test.mjs
           python3 scripts/security/release.py prepare --package twitterapi-io-mcp --output "$RUNNER_TEMP/main-package"
           python3 scripts/security/release.py prepare --package twitterapi-docs-mcp --output "$RUNNER_TEMP/wrapper-package"
+
+      - name: Upload checked packages for this run
+        id: artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-packages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/main-package/
+            ${{ runner.temp }}/wrapper-package/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-npm:
+    permissions:
+      contents: read
+      issues: read
+      id-token: write
+    timeout-minutes: 15
+    needs: [release, prepare]
+    if: needs.release.outputs.new_release_published == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      recovered_issues: ${{ steps.recovery.outputs.issues }}
+    steps:
+      - name: Checkout exact release tag
+        uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.new_release_version }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install pinned npm CLI
+        run: npm install -g "npm@$(cat .npm-version)" --ignore-scripts --no-audit
+
+      - name: Install pinned secret scanner
+        run: |
+          bash scripts/security/install-gitleaks.sh "$RUNNER_TEMP/guard-bin"
+          echo "$RUNNER_TEMP/guard-bin" >> "$GITHUB_PATH"
+
+      # No token/run-id override: download only the immutable artifact from this run.
+      - name: Download checked packages
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+
+      - name: Verify both checked artifacts before any upload
+        run: |
+          python3 scripts/security/release.py verify --package twitterapi-io-mcp --output "$RUNNER_TEMP/main-package"
+          python3 scripts/security/release.py verify --package twitterapi-docs-mcp --output "$RUNNER_TEMP/wrapper-package"
 
       - name: Require owner review after a previous release block
         id: recovery
@@ -138,8 +216,17 @@ jobs:
             fi
           done
 
+  # This fresh runner may notify the owner, but cannot upload or mutate releases.
+  notify:
+    needs: [release, prepare, publish-npm]
+    if: always() && needs.release.outputs.new_release_published == 'true' && (needs.prepare.result == 'failure' || needs.publish-npm.result == 'failure' || needs.publish-npm.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
       - name: Notify owner when release gate blocks
-        if: failure()
+        if: needs.prepare.result == 'failure' || needs.publish-npm.result == 'failure'
         uses: actions/github-script@v7
         with:
           script: |
@@ -152,10 +239,10 @@ jobs:
             else await github.rest.issues.create({...context.repo, title, body});
 
       - name: Close explicitly approved recovery after successful upload
-        if: success() && steps.recovery.outputs.issues != '[]'
+        if: needs.publish-npm.result == 'success' && needs.publish-npm.outputs.recovered_issues != '[]'
         uses: actions/github-script@v7
         env:
-          RECOVERED_ISSUES: ${{ steps.recovery.outputs.issues }}
+          RECOVERED_ISSUES: ${{ needs.publish-npm.outputs.recovered_issues }}
         with:
           script: |
             for (const number of JSON.parse(process.env.RECOVERED_ISSUES || '[]')) {
@@ -197,14 +284,15 @@ jobs:
             OIDC_BODY_FILE="$(mktemp)"
             OIDC_STATUS="$(curl -sS -o "$OIDC_BODY_FILE" -w "%{http_code}" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$OIDC_URL")"
             if [ "$OIDC_STATUS" != "200" ]; then
-              echo "OIDC token request failed: HTTP ${OIDC_STATUS}" >&2; cat "$OIDC_BODY_FILE" >&2; exit 1
+              echo "OIDC token request failed: HTTP ${OIDC_STATUS}" >&2; exit 1
             fi
             OIDC_TOKEN="$(node -e "const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(d.value||'');" "$OIDC_BODY_FILE")"
+            echo "::add-mask::$OIDC_TOKEN"
             if [ -z "$OIDC_TOKEN" ]; then echo "No OIDC token" >&2; exit 1; fi
             REGISTRY_BODY_FILE="$(mktemp)"
             REGISTRY_STATUS="$(curl -sS -o "$REGISTRY_BODY_FILE" -w "%{http_code}" -H "Content-Type: application/json" -d "{\"oidc_token\":\"$OIDC_TOKEN\"}" "$REGISTRY_URL/v0.1/auth/github-oidc")"
             if [ "$REGISTRY_STATUS" != "200" ]; then
-              echo "Registry exchange failed: HTTP ${REGISTRY_STATUS}" >&2; cat "$REGISTRY_BODY_FILE" >&2; exit 1
+              echo "Registry exchange failed: HTTP ${REGISTRY_STATUS}" >&2; exit 1
             fi
             REGISTRY_TOKEN="$(node -e "const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(d.registry_token||'');" "$REGISTRY_BODY_FILE")"
             if [ -z "$REGISTRY_TOKEN" ]; then echo "No registry token" >&2; exit 1; fi
