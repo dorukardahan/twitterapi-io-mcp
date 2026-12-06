@@ -87,3 +87,29 @@ npm test
 node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs scripts/security/recovery.test.mjs
 python3 scripts/security/test_guards.py
 ```
+
+## npm toolchain mitigation
+
+Use the exact upstream npm version in `.npm-version`; do not force incompatible
+major overrides into npm's private bundled dependency tree. An upstream CLI upgrade
+can reduce affected dependents without fixing the underlying advisories. Compare
+actual installed trees, not only the top-level npm version or advisory totals.
+
+Release installs disable lifecycle scripts; tests and the guarded prepublish check
+still run explicitly. Release job permissions are scoped: version/tag creation gets
+contents write, npm upload gets contents read, issues write and OIDC, and registry
+upload gets contents read and OIDC. Audit checkouts do not persist Git credentials.
+Jobs have time limits to bound hangs. None of these measures patches archive
+extraction vulnerabilities or makes a malicious tarball safe; lockfile integrity
+also does not establish that the originally locked package is benign.
+
+For upstream follow-up, inspect the npm CLI release notes and actual bundled
+versions against the current advisory ranges, including:
+- https://github.com/npm/cli/releases
+- https://github.com/advisories/GHSA-mhqm-9wj8-w7r4 (tar symlink containment)
+- https://github.com/advisories/GHSA-7c32-79xj-j3jp (tar resource exhaustion)
+- https://github.com/advisories/GHSA-c6wh-w8c3-cv3g (glob ignore handling)
+- https://github.com/advisories/GHSA-c859-jr93-m5j4 (minimatch escaping)
+
+The daily toolchain audit remains enabled and fails on high findings. Successful
+project audits and publication are not evidence that the CLI is vulnerability-free.

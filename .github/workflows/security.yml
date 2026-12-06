@@ -12,15 +12,19 @@ permissions:
 
 jobs:
   release-control-tests:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs
 
   npm-audit:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -28,6 +32,8 @@ jobs:
         scope: [runtime, full]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -44,9 +50,12 @@ jobs:
         run: npm audit --audit-level=high
 
   npm-toolchain-audit:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
