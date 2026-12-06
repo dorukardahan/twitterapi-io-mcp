@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - run: node --test scripts/security/semantic-release.test.mjs scripts/security/audit-installed.test.mjs
+      - run: node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs
 
   npm-audit:
     runs-on: ubuntu-latest
@@ -32,15 +32,25 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-      - name: Use release npm version
-        run: npm install -g "npm@$(node -p 'require("./package.json").overrides.npm')"
-      - name: Install locked dependencies (including release tools)
+      - name: Install pinned npm CLI
+        run: npm install -g "npm@$(cat .npm-version)" --ignore-scripts --no-audit
+      - name: Install locked project dependencies
         run: npm ci --include=dev --ignore-scripts --no-audit
       - name: Audit runtime dependencies
         if: matrix.scope == 'runtime'
         run: npm audit --omit=dev --audit-level=high
-      # The lockfile-only audit can omit npm's bundled dependencies. Audit the
-      # installed tree as well; do not fix/update dependencies in this job.
-      - name: Audit installed tree including bundled release dependencies
+      - name: Audit full project dependency graph
         if: matrix.scope == 'full'
+        run: npm audit --audit-level=high
+
+  npm-toolchain-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install pinned npm CLI (independent of project dependencies)
+        run: npm install -g "npm@$(cat .npm-version)" --ignore-scripts --no-audit
+      - name: Audit actual npm CLI tree including all bundled dependencies
         run: node scripts/security/audit-installed.mjs

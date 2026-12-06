@@ -8,19 +8,24 @@ on:
 permissions:
   contents: write
   issues: write
-  pull-requests: write
   id-token: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
-      new_release_published: ${{ steps.semantic.outputs.new_release_published }}
-      new_release_version: ${{ steps.semantic.outputs.new_release_version }}
+      new_release_published: ${{ steps.release.outputs.new_release_published }}
+      new_release_version: ${{ steps.release.outputs.new_release_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
 
@@ -31,29 +36,39 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Use npm 11
-        run: npm install -g npm@11
+        run: npm install -g "npm@$(cat .npm-version)"
 
       - name: Install dependencies
         run: npm ci
 
       - name: Run tests
-        run: npm test
+        run: |
+          npm test
+          node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs
 
-      - name: Semantic Release
-        id: semantic
+      - name: Install pinned secret scanner
+        run: |
+          bash scripts/security/install-gitleaks.sh "$RUNNER_TEMP/guard-bin"
+          echo "$RUNNER_TEMP/guard-bin" >> "$GITHUB_PATH"
+
+      - name: Prepare version, tag and GitHub release
+        id: release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/security/semantic-release.sh
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh auth setup-git
+          node scripts/release.mjs
 
   publish-npm:
     needs: release
     if: needs.release.outputs.new_release_published == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (latest, includes semantic-release commit)
+      - name: Checkout exact release tag
         uses: actions/checkout@v7
         with:
           ref: v${{ needs.release.outputs.new_release_version }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -62,7 +77,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Use npm 11
-        run: npm install -g npm@11
+        run: npm install -g "npm@$(cat .npm-version)"
 
       - name: Install dependencies
         run: npm ci
@@ -153,10 +168,11 @@ jobs:
       REGISTRY_AUDIENCE: https://registry.modelcontextprotocol.io
       SERVER_JSON_PATH: server.json
     steps:
-      - name: Checkout (latest, includes semantic-release commit)
+      - name: Checkout exact release tag
         uses: actions/checkout@v7
         with:
           ref: v${{ needs.release.outputs.new_release_version }}
+          persist-credentials: false
 
       - name: Publish server.json to registry
         shell: bash

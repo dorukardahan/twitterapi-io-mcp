@@ -39,25 +39,51 @@ must post that exact comment on each open blocking issue before a retry can uplo
 Normal automatic releases have no such issue and require no per-version approval.
 Do not close blocking issues to bypass review; successful approved upload closes them.
 
-## Dependency visibility and release exit status
+## Dependency visibility
 
 Security Audit runs on pushes, pull requests, daily schedule and manual dispatch.
-Separate matrix jobs report runtime audit and the full installed dependency audit;
-a failure in one does not cancel the other. Both fail at high severity. The full
-scan includes dev tools and npm's bundled dependencies, using the npm version
-pinned by package.json overrides. It installs the lockfile with scripts disabled.
+Separate jobs scan runtime dependencies, all project dependencies, and the npm CLI
+itself. Every audit fails at high severity; a failed scan is never a clean result.
+Project installation uses the committed lockfile with scripts disabled.
 
-Run `node scripts/security/audit-installed.mjs` after `npm ci --include=dev`.
-The script uses the pinned npm's internal Arborist and AuditReport APIs and forces
-an actual filesystem scan. Ordinary npm audit uses a virtual lockfile tree;
-`--package-lock=false` builds an ideal tree and is not sufficient either. Missing
-bundles, registry errors and incompatible report formats fail closed. When bumping
-npm, verify that this internal API still works and reports bundled packages.
-Existing upstream vulnerabilities are reported, not suppressed or fixed by this
-change. This independent visibility job does not add a release approval gate or
-change the main-push release trigger.
+Semantic-release and its plugins have been removed from the project. This removes
+their dependency graph; it does not patch the npm CLI used to install and publish.
+The CLI is pinned independently in `.npm-version`. Its bundled dependencies can
+still have upstream advisories even when the project audit is clean. The toolchain
+job remains visibly failing for high findings; there are no advisory suppressions.
+This independent audit is not a new approval gate for automatic releases.
 
-`semantic-release.sh` preserves logs and the original nonzero exit status before
-writing any publish outputs. A successful no-release run explicitly skips upload.
-Test without publishing:
-`node --test scripts/security/semantic-release.test.mjs scripts/security/audit-installed.test.mjs`.
+`node scripts/security/audit-installed.mjs` audits the actual installed npm CLI
+resolved from PATH. Use `--npm-root /path/to/npm` for an isolated installation.
+The identity/version must match the pin. The script uses npm's internal Arborist
+and AuditReport APIs with `loadActual({ forceActual: true })`; lockfile/ideal-tree
+audits can omit bundles. Missing bundles/transitive dependencies, registry errors,
+and malformed reports fail closed. When upgrading npm, verify the internal API
+and actual bundled package coverage again.
+
+## Dependency-free automatic releases
+
+`scripts/release.mjs` replaces semantic-release using Node built-ins, Git, and the
+GitHub CLI already provided by Actions. Main pushes remain automatic. Conventional
+`fix`/`perf` commits bump patch, `feat` bumps minor, and `!` or a `BREAKING CHANGE:`
+footer bumps major. New releases synchronize root package/lockfile, server.json,
+and the legacy wrapper's version and exact dependency on the main package.
+The changelog is generated from release-relevant commit subjects.
+
+The controller scans staged release content and its commit message, then pushes
+the release commit and tag atomically without force. Workflow concurrency prevents
+parallel releases; a stale checkout does not publish. Outputs enabling downstream
+publication are written only after the GitHub release succeeds. Retrying a tagged
+release re-enters the existing artifact and recovery gates. A new release's wrapper
+must not continue pointing to a historical main-package version.
+
+The checked npm upload path remains `release.py`; manifests, content scans, exact
+artifact verification, OIDC publishing and recovery approvals are unchanged.
+The controller must not be used for local publication. Test offline without any
+remote writes:
+
+```sh
+npm test
+node --test scripts/security/auto-release.test.mjs scripts/security/audit-installed.test.mjs scripts/security/recovery.test.mjs
+python3 scripts/security/test_guards.py
+```

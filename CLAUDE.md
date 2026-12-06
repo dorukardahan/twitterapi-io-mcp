@@ -36,16 +36,17 @@ npm run scrape    # Refresh docs snapshot
 - **Caching**: Hybrid (memory + disk) with 24-hour TTL
 - **Search**: Advanced tokenization with n-gram fuzzy matching
 
-## Version Bumping
+## Automatic Versioning
 
-Before publishing a new version:
-1. Update version in root `package.json` (twitterapi-io-mcp)
-2. Update version in `packages/twitterapi-docs-mcp/package.json` (legacy wrapper)
-3. Update version strings in `index.js`
-4. Update `server.json` and `CHANGELOG.md`
-5. Run `npm test`
-6. Commit and push
-7. Create a GitHub release/tag `vX.Y.Z` (triggers `.github/workflows/publish.yml`)
+Push conventional commits to `main`. The dependency-free release controller in
+`.github/workflows/release.yml` determines the next stable version and updates
+package metadata, the legacy wrapper, `server.json`, and `CHANGELOG.md` together.
+The runtime reads its version from `package.json`; do not hardcode a new version
+in `index.js`. Documentation/chore-only changes do not create a release.
+
+Publishing must go through `scripts/security/release.py`: a clean fixed checkout,
+exact file allowlists, content scans, and verified tarball digests are mandatory.
+See `scripts/security/README.md` for release and recovery controls.
 
 ## Files NOT in npm package
 
@@ -56,6 +57,10 @@ Before publishing a new version:
 
 ## CI/CD Notes
 
-- npm publish uses Granular Access Token (NPM_TOKEN secret) — expires every 90 days
-- semantic-release manages versioning, changelog, GitHub releases
-- Pipeline: push to main → semantic-release → npm publish → MCP registry publish (all in release.yml)
+- Main pushes trigger automatic versioning, GitHub release, checked npm artifacts,
+  then MCP Registry publication in `.github/workflows/release.yml`.
+- npm uploads use CI OIDC trusted publishing; no local publication is allowed.
+- The npm CLI version is pinned in `.npm-version`. Its bundled dependencies are
+  audited separately from project dependencies; a clean project audit is not a
+  clean toolchain audit.
+- Semantic-release and its plugins are no longer project dependencies.
