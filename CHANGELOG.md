@@ -1,3 +1,8 @@
+## 1.7.6
+
+- fix(release): validate npm 12 pack output schema
+- fix(ci): update npm and limit release job exposure
+
 ## 1.7.5
 
 - fix: replace semantic-release with dependency-free release controller
