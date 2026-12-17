@@ -1,3 +1,7 @@
+## 1.7.8
+
+- fix: align active endpoints with current OpenAPI
+
 ## Daily sync (2026-12-17)
 
 - Align active endpoint documentation with the live OpenAPI: 42 operations (35 GET, 7 writes; 8 overlapping webhook/stream operations).
