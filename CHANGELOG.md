@@ -1,3 +1,8 @@
+## Daily sync (2026-12-17)
+
+- Align active endpoint documentation with the live OpenAPI: 42 operations (35 GET, 7 writes; 8 overlapping webhook/stream operations).
+- Remove 34 paths no longer present in the published spec from active lists; runtime availability is not inferred.
+
 ## 1.7.7
 
 - fix(security): isolate release preparation from publishing privileges

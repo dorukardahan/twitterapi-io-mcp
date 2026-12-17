@@ -1,6 +1,6 @@
 # twitterapi-io-mcp
 
-> Offline TwitterAPI.io documentation for Claude and AI assistants via MCP. 76 active endpoints (with full method/params/body), 32 guides, 24 blog posts. No API key needed.
+> Offline TwitterAPI.io documentation for Claude and AI assistants via MCP. 42 active endpoints (with full method/params/body), 32 guides, 24 blog posts. No API key needed.
 
 [![npm version](https://img.shields.io/npm/v/twitterapi-io-mcp.svg)](https://www.npmjs.com/package/twitterapi-io-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/twitterapi-io-mcp.svg)](https://www.npmjs.com/package/twitterapi-io-mcp)
@@ -17,11 +17,11 @@ claude mcp add twitterapi-io -- npx -y twitterapi-io-mcp
 
 An MCP server that gives Claude, Cursor, VS Code Copilot, and other AI assistants **instant, offline access** to [TwitterAPI.io](https://twitterapi.io) documentation.
 
-- **76 active API endpoints** with full HTTP method, body/query parameters, cURL examples, and response schemas
+- **42 active API endpoints** with full HTTP method, body/query parameters, cURL examples, and response schemas
 - **32 guide pages** covering pricing, authentication, rate limits, webhooks, streaming
 - **24 blog posts** with tutorials and use cases
-- **All v2 write endpoints** documented with `login_cookies`, `proxy`, and body params
-- **All deprecated v1 endpoints removed** — only current v2 endpoints remain
+- **Current list and webhook writes** documented with request parameters; account-action and DM paths withdrawn from the published OpenAPI are excluded
+- **Live OpenAPI coverage** — excludes V3 and non-Twitter paths
 - **Zero API key required** — everything is bundled locally
 
 Unlike other Twitter MCP servers that proxy live API calls (and need your API key), this one ships a complete documentation snapshot. Your AI assistant reads it locally, instantly.
@@ -174,22 +174,18 @@ Here are real prompts that work well with this MCP server:
 - *"What's the pricing?"* — triggers `get_twitterapi_pricing`
 - *"List all user-related endpoints"* — triggers `list_twitterapi_endpoints` with `category: "user"`
 - *"How do webhook filter rules work?"* — triggers `search_twitterapi_docs`
-- *"What write endpoints need login?"* — triggers `search_twitterapi_docs` with `query: "login_cookies"`
-- *"How do I upload media and create a tweet?"* — triggers sequential `get_twitterapi_endpoint` calls
 
 <details>
-<summary><strong>All 76 endpoints by category</strong></summary>
+<summary><strong>All 42 endpoints by category</strong></summary>
 
 | Category | Count | Endpoints |
 |----------|-------|-----------|
 | **User** | 14 | `get_user_by_username`, `get_user_about`, `search_user`, `batch_get_user_by_userids`, `get_user_last_tweets`, `get_user_timeline`, `get_user_mention`, `get_user_followers`, `get_user_verified_followers`, `get_user_followings`, `check_follow_relationship`, `get_my_info`, `get_user_followers_ids`, `get_user_subscriptions` |
-| **Other** | 2 | `get_space_detail`, `bookmarks_v2` |
+| **Other** | 1 | `get_space_detail` |
 | **Trend** | 1 | `get_trends` |
-| **Tweet** | 10 | `get_tweet_by_ids`, `get_article`, `get_tweet_reply`, `get_tweet_replies_v2`, `get_tweet_thread_context`, `get_tweet_quote`, `get_tweet_retweeter`, `tweet_advanced_search`, `bookmark_tweet_v2`, `unbookmark_tweet_v2` |
+| **Tweet** | 8 | `get_tweet_by_ids`, `get_article`, `get_tweet_reply`, `get_tweet_replies_v2`, `get_tweet_thread_context`, `get_tweet_quote`, `get_tweet_retweeter`, `tweet_advanced_search` |
 | **List** | 6 | `list_timeline`, `get_list_members`, `get_list_followers`, `add_list_member`, `remove_list_member`, `get_list_tweets` |
-| **Community** | 9 | `get_all_community_tweets`, `create_community_v2`, `delete_community_v2`, `join_community_v2`, `leave_community_v2`, `get_community_by_id`, `get_community_members`, `get_community_moderators`, `get_community_tweets` |
-| **Action** | 25 | `user_login_v2`, `create_tweet_v2`, `upload_media_v2`, `like_tweet_v2`, `unlike_tweet_v2`, `delete_tweet_v2`, `retweet_tweet_v2`, `follow_user_v2`, `unfollow_user_v2`, `update_avatar_v2`, `update_banner_v2`, `update_profile_v2`, `login_by_2fa`, `login_by_email_or_username`, `upload_image`, `create_tweet`, `like_tweet`, `retweet_tweet`, `block_user_v2`, `mute_user_v2`, `pin_tweet_v2`, `unblock_user_v2`, `unmute_user_v2`, `unpin_tweet_v2`, `unretweet_tweet_v2` |
-| **Dm** | 2 | `send_dm_v2`, `get_dm_history` |
+| **Community** | 5 | `get_all_community_tweets`, `get_community_by_id`, `get_community_members`, `get_community_moderators`, `get_community_tweets` |
 | **Webhook** | 4 | `get_webhook_rules`, `add_webhook_rule`, `update_webhook_rule`, `delete_webhook_rule` |
 | **Stream** | 3 | `add_user_to_monitor_tweet`, `remove_user_to_monitor_tweet`, `get_user_to_monitor_tweet` |
 
@@ -236,7 +232,7 @@ Restart your MCP client after adding the server config. Most clients (Claude Des
 │   Claude /   │ ◄──────────────────► │ twitterapi-io-mcp│
 │  Cursor /    │                      │                  │
 │  VS Code     │                      │  Bundled docs    │
-└─────────────┘                      │  (76 endpoints)  │
+└─────────────┘                      │  (42 endpoints)  │
                                      └──────────────────┘
                                        No network needed
 ```
@@ -271,7 +267,7 @@ npm run scrape  # Update docs snapshot from twitterapi.io
 
 ## Not using MCP?
 
-If your AI tool doesn't support MCP (like OpenClaw), use the **skill version** instead — a single markdown file with all 76 active endpoints:
+If your AI tool doesn't support MCP (like OpenClaw), use the **skill version** instead — a single markdown file with all 42 active endpoints:
 
 👉 **[twitterapi-io-skill](https://github.com/dorukardahan/twitterapi-io-skill)** — works with OpenClaw, Claude, GPT, Gemini, and any LLM.
 

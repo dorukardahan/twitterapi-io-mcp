@@ -680,33 +680,17 @@ describe('MCP Protocol Integration', () => {
         'Expected add_user_to_monitor_tweet to be categorized as stream'
       );
 
-      const actionDocs = JSON.parse(fs.readFileSync(DOCS_PATH, 'utf-8'));
-      const actionEndpoints = await client.callTool({
-        name: 'list_twitterapi_endpoints',
-        arguments: { category: 'action' },
-      });
-      for (const name of ['unretweet_tweet_v2', 'pin_tweet_v2', 'unpin_tweet_v2',
-        'mute_user_v2', 'unmute_user_v2', 'block_user_v2', 'unblock_user_v2']) {
-        const endpoint = actionEndpoints.structuredContent.endpoints.find((e) => e.name === name);
-        assert.ok(endpoint, name + ' must be listed as an action');
-        assert.equal(endpoint.method, 'POST');
-        assert.equal(endpoint.path, '/twitter/' + name);
-        const detail = actionDocs.endpoints[name];
-        assert.ok(detail.body.login_cookies.required);
-        assert.ok(detail.body.proxy.required);
-        assert.ok(detail.curl_example.includes(endpoint.path));
+      // Withdrawn account-action and DM paths must not be advertised as active.
+      for (const category of ['action', 'dm']) {
+        const result = await client.callTool({
+          name: 'list_twitterapi_endpoints', arguments: { category }
+        });
+        assert.ok(result.structuredContent);
+        assert.deepEqual(result.structuredContent.endpoints, []);
       }
-
-      const dmEndpoints = await client.callTool({
-        name: 'list_twitterapi_endpoints',
-        arguments: { category: 'dm' }
-      });
-      assert.ok(dmEndpoints.structuredContent, 'Expected structuredContent for list_twitterapi_endpoints(dm)');
-      assert.ok(Array.isArray(dmEndpoints.structuredContent.endpoints));
-      assert.ok(
-        dmEndpoints.structuredContent.endpoints.some((e) => e.name === 'send_dm_v2'),
-        'Expected send_dm_v2 to be categorized as dm'
-      );
+      assert.equal(endpointsJson.length, 42);
+      assert.equal(endpointsJson.filter((e) => e.method === 'GET').length, 35);
+      assert.ok(!endpointsJson.some((e) => e.path === '/twitter/create_tweet_v2'));
 
       const badHost = await client.callTool({
         name: 'get_twitterapi_url',
