@@ -1,11 +1,10 @@
 # twitterapi-docs-mcp
 
-> **This package has been renamed to [`twitterapi-io-mcp`](https://www.npmjs.com/package/twitterapi-io-mcp).**
-> `twitterapi-docs-mcp` is a compatibility wrapper that delegates to `twitterapi-io-mcp`. It still works, but future updates and support will only be available on the new package.
+> **Final release.** TwitterAPI.io permanently shut down on December 19, 2026.
+> The author will no longer maintain this wrapper or the [underlying MCP server](https://www.npmjs.com/package/twitterapi-io-mcp).
+> Both packages provide access to the same offline documentation archive.
 
-## Migration guide
-
-Switching takes less than a minute. Update the package name in your MCP client config:
+## Historical migration guide
 
 ### Claude Code
 
@@ -83,12 +82,6 @@ Edit `~/.codeium/windsurf/mcp_config.json`:
   }
 }
 ```
-
-## Why migrate?
-
-- **Future updates** will only be published to `twitterapi-io-mcp`
-- **Direct support** via [GitHub Issues](https://github.com/dorukardahan/twitterapi-io-mcp/issues)
-- **No wrapper overhead** - runs the server directly instead of delegating
 
 ## Legacy usage (still works)
 

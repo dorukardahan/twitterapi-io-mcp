@@ -5,9 +5,9 @@
 
 console.error(
   [
-    '[DEPRECATED] The npm package "twitterapi-docs-mcp" has been renamed to "twitterapi-io-mcp".',
-    'Please update your Claude/CLI configuration to use: npx -y twitterapi-io-mcp',
-    'This wrapper will keep working for backwards compatibility.',
+    '[DEPRECATED] TwitterAPI.io permanently shut down on December 19, 2026.',
+    'twitterapi-docs-mcp and twitterapi-io-mcp are no longer maintained.',
+    'This wrapper opens the offline documentation archive.',
   ].join('\n')
 );
 

@@ -1312,12 +1312,15 @@ async function fetchWithAllowedRedirects(url, options = {}) {
 }
 
 // ========== MCP SERVER ==========
+const ARCHIVE_NOTICE = "TwitterAPI.io permanently shut down on December 19, 2026. This MCP server is no longer maintained. Use the offline archive only.";
+
 const server = new Server(
   {
     name: "twitterapi-io-mcp",
     version: PACKAGE_VERSION,
   },
   {
+    instructions: ARCHIVE_NOTICE,
     capabilities: {
       tools: {},
       resources: {},
@@ -1557,7 +1560,7 @@ RETURNS: Full guide content with headers, paragraphs, and code examples.`,
       description: `Fetch a TwitterAPI.io or docs.twitterapi.io URL.
 
 USE THIS WHEN: You have a specific link and want its full content.
-RETURNS: Parsed content from the offline snapshot. If not found, you can set fetch_live=true (restricted to twitterapi.io/docs.twitterapi.io).`,
+RETURNS: Parsed content from the offline snapshot. TwitterAPI.io has shut down. Keep fetch_live disabled.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -1589,7 +1592,7 @@ RETURNS: Parsed content from the offline snapshot. If not found, you can set fet
     },
     {
       name: "get_twitterapi_pricing",
-      description: `Get TwitterAPI.io pricing information: credit system, endpoint costs, QPS limits.
+      description: `Get historical TwitterAPI.io pricing information: credit system, endpoint costs, QPS limits.
 
 USE THIS WHEN: You need to know API costs, credit calculations, or rate limits.
 RETURNS: Pricing tiers, credit costs per endpoint, QPS limits by balance level.`,
@@ -1620,7 +1623,7 @@ RETURNS: Pricing tiers, credit costs per endpoint, QPS limits by balance level.`
       name: "get_twitterapi_auth",
       description: `Get TwitterAPI.io authentication guide: API key usage, headers, code examples.
 
-USE THIS WHEN: You need to set up authentication or see request examples.
+USE THIS WHEN: You need to review historical authentication examples.
 RETURNS: API key header format, base URL, cURL/Python/JavaScript examples.`,
       inputSchema: {
         type: "object",
@@ -2115,7 +2118,7 @@ ${filtered.map((e) => `- **${e.name}**: ${e.method} ${e.path}\n  ${e.description
         return formatToolError({
           type: ErrorType.NOT_FOUND,
           message: `URL not found in offline snapshot: ${requestedUrl}`,
-          suggestion: 'Run `npm run scrape` to refresh `data/docs.json`, or call again with { fetch_live: true }',
+          suggestion: 'TwitterAPI.io has shut down. Search the offline snapshot with search_twitterapi_docs.',
           retryable: false
         });
       }
@@ -2195,7 +2198,7 @@ ${filtered.map((e) => `- **${e.name}**: ${e.method} ${e.path}\n  ${e.description
           return formatToolError({
             type: ErrorType.TIMEOUT,
             message: `Timed out fetching URL: ${requestedUrl}`,
-            suggestion: 'Try again, or run `npm run scrape` to include this page in the offline snapshot',
+            suggestion: ARCHIVE_NOTICE,
             retryable: true
           });
         }
@@ -2219,7 +2222,7 @@ ${filtered.map((e) => `- **${e.name}**: ${e.method} ${e.path}\n  ${e.description
         return formatToolError({
           type: ErrorType.TIMEOUT,
           message: 'Failed to fetch URL',
-          suggestion: 'Try again, or run `npm run scrape` to include this page in the offline snapshot',
+          suggestion: ARCHIVE_NOTICE,
           retryable: true
         });
       }
@@ -2230,7 +2233,7 @@ ${filtered.map((e) => `- **${e.name}**: ${e.method} ${e.path}\n  ${e.description
       const qps = data.qps_limits || {};
 
       const notes = [
-        'Credits never expire',
+        ARCHIVE_NOTICE,
         'Bonus credits valid for 30 days',
         'Up to 5% discount on bulk purchases',
         'List endpoints: 150 credits/request',
@@ -2238,6 +2241,8 @@ ${filtered.map((e) => `- **${e.name}**: ${e.method} ${e.path}\n  ${e.description
       ];
 
       const markdown = `# TwitterAPI.io Pricing
+
+> ${ARCHIVE_NOTICE} All prices below are historical.
 
 ## Credit System
 - **1 USD = ${pricing.credits_per_usd?.toLocaleString() || "100,000"} Credits**
@@ -2257,13 +2262,12 @@ ${qps.free || "1 request per 5 seconds"}
 ${Object.entries(qps.paid || {}).map(([k, v]) => `- **${k.replace(/_/g, " ")}**: ${v}`).join("\n")}
 
 ## Important Notes
-- Credits never expire
 - Bonus credits valid for 30 days
 - Up to 5% discount on bulk purchases
 - List endpoints: 150 credits/request
 
 ## Cost Comparison
-TwitterAPI.io is **~97% cheaper** than official Twitter API.
+The original documentation estimated these monthly costs.
 - Twitter Pro: $5,000/month
 - TwitterAPI.io equivalent: ~$150/month`;
 
@@ -2293,16 +2297,13 @@ TwitterAPI.io is **~97% cheaper** than official Twitter API.
 
       const markdown = `# TwitterAPI.io Authentication
 
+> ${ARCHIVE_NOTICE} Do not send credentials to the former API.
+
 ## API Key Usage
 All requests require the \`${auth.header}\` header.
 
 ## Base URL
 \`${auth.baseUrl}\`
-
-## Getting Your API Key
-1. Go to ${auth.dashboardUrl}
-2. Sign up / Log in
-3. Copy your API key from the dashboard
 
 ## Request Examples
 
@@ -2496,6 +2497,8 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
         mimeType: "text/markdown",
         text: `# TwitterAPI.io Pricing
 
+> ${ARCHIVE_NOTICE} All prices below are historical.
+
 ## Credit System
 - **1 USD = ${pricing.credits_per_usd?.toLocaleString() || "100,000"} Credits**
 
@@ -2506,7 +2509,6 @@ ${Object.entries(pricing.costs || {}).map(([k, v]) => `- **${k}**: ${v}`).join("
 ${Object.entries(qps.paid || {}).map(([k, v]) => `- **${k.replace(/_/g, " ")}**: ${v}`).join("\n")}
 
 ## Important Notes
-- Credits never expire
 - Bonus credits valid for 30 days
 - ~97% cheaper than official Twitter API`,
       }],
@@ -2520,6 +2522,8 @@ ${Object.entries(qps.paid || {}).map(([k, v]) => `- **${k.replace(/_/g, " ")}**:
         uri,
         mimeType: "text/markdown",
         text: `# TwitterAPI.io Authentication
+
+> ${ARCHIVE_NOTICE} Do not send credentials to the former API.
 
 ## API Key Header
 \`${auth.header || "x-api-key"}: YOUR_API_KEY\`
@@ -2688,7 +2692,7 @@ async function main() {
     const freshness = getDataFreshness();
     logger.info('init', 'Data freshness check', freshness);
     if (freshness.status === 'stale') {
-      logger.warn('init', 'WARNING: Documentation data is stale! Consider refreshing.');
+      logger.warn('init', ARCHIVE_NOTICE);
     }
 
     // Start cache cleanup scheduler

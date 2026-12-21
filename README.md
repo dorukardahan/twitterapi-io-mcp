@@ -1,6 +1,8 @@
 # twitterapi-io-mcp
 
-> Offline TwitterAPI.io documentation for Claude and AI assistants via MCP. 42 active endpoints (with full method/params/body), 32 guides, 24 blog posts. No API key needed.
+> **Final release.** TwitterAPI.io permanently shut down on December 19, 2026.
+> The author will no longer maintain this server or the `twitterapi-docs-mcp` wrapper.
+> You can still search the bundled documentation offline. Treat all API examples, prices and setup instructions as historical records.
 
 [![npm version](https://img.shields.io/npm/v/twitterapi-io-mcp.svg)](https://www.npmjs.com/package/twitterapi-io-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/twitterapi-io-mcp.svg)](https://www.npmjs.com/package/twitterapi-io-mcp)
@@ -15,13 +17,13 @@ claude mcp add twitterapi-io -- npx -y twitterapi-io-mcp
 
 ## What is this?
 
-An MCP server that gives Claude, Cursor, VS Code Copilot, and other AI assistants **instant, offline access** to [TwitterAPI.io](https://twitterapi.io) documentation.
+An MCP server that gives Claude, Cursor, VS Code Copilot, and other AI assistants **instant, offline access** to the archived TwitterAPI.io documentation.
 
-- **42 active API endpoints** with full HTTP method, body/query parameters, cURL examples, and response schemas
+- **42 documented API endpoints** with full HTTP method, body/query parameters, cURL examples, and response schemas
 - **32 guide pages** covering pricing, authentication, rate limits, webhooks, streaming
 - **24 blog posts** with tutorials and use cases
-- **Current list and webhook writes** documented with request parameters; account-action and DM paths withdrawn from the published OpenAPI are excluded
-- **Live OpenAPI coverage** — excludes V3 and non-Twitter paths
+- **List and webhook writes** documented with request parameters; account-action and DM paths withdrawn from the published OpenAPI are excluded
+- **OpenAPI snapshot** — excludes V3 and non-Twitter paths
 - **Zero API key required** — everything is bundled locally
 
 Unlike other Twitter MCP servers that proxy live API calls (and need your API key), this one ships a complete documentation snapshot. Your AI assistant reads it locally, instantly.
@@ -162,7 +164,7 @@ If you're an AI assistant using this MCP server, here's a quick reference:
 **Tips:**
 - Search is fuzzy and typo-tolerant: `"twet object"` still finds results
 - Use `max_results: 5` for focused results
-- All endpoints are current v2 — no deprecated endpoints remain
+- Keep `fetch_live` off. The archive requires no network access or API key.
 
 ## What can you ask?
 
@@ -248,12 +250,6 @@ Restart your MCP client after adding the server config. Most clients (Claude Des
 2. Server searches the bundled documentation snapshot
 3. Results return instantly with no network requests
 
-## Why I built this
-
-I use [TwitterAPI.io](https://twitterapi.io) daily for my projects. Switching between my editor and their docs site got old fast. So I packaged the entire documentation into an MCP server. Now I ask Claude and get answers without leaving my terminal.
-
-If you work with the Twitter/X API through TwitterAPI.io, this saves you the same context-switching. Install it, forget about it, and just ask.
-
 ## Development
 
 ```bash
@@ -262,26 +258,14 @@ cd twitterapi-io-mcp
 npm install
 npm test        # Run tests (48 tests)
 npm start       # Start server locally
-npm run scrape  # Update docs snapshot from twitterapi.io
 ```
-
-## Not using MCP?
-
-If your AI tool doesn't support MCP (like OpenClaw), use the **skill version** instead — a single markdown file with all 42 active endpoints:
-
-👉 **[twitterapi-io-skill](https://github.com/dorukardahan/twitterapi-io-skill)** — works with OpenClaw, Claude, GPT, Gemini, and any LLM.
 
 ## Links
 
 - **npm**: [twitterapi-io-mcp](https://www.npmjs.com/package/twitterapi-io-mcp)
-- **Skill version**: [dorukardahan/twitterapi-io-skill](https://github.com/dorukardahan/twitterapi-io-skill)
+- **Discontinued companion skill**: [dorukardahan/twitterapi-io-skill](https://github.com/dorukardahan/twitterapi-io-skill)
 - **GitHub**: [dorukardahan/twitterapi-io-mcp](https://github.com/dorukardahan/twitterapi-io-mcp)
 - **MCP Registry**: [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io)
-- **TwitterAPI.io**: [twitterapi.io](https://twitterapi.io)
-
-## Contributing
-
-PRs welcome! Fork the repo, create a branch, make your changes, and open a pull request. Bug reports and feature requests go to [GitHub Issues](https://github.com/dorukardahan/twitterapi-io-mcp/issues).
 
 ## License
 
@@ -289,7 +273,7 @@ PRs welcome! Fork the repo, create a branch, make your changes, and open a pull 
 
 ## Acknowledgments
 
-- [TwitterAPI.io](https://twitterapi.io) for the API service
+- TwitterAPI.io for the original API documentation
 - [Anthropic](https://anthropic.com) for the Model Context Protocol
 - [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 
