@@ -1,7 +1,7 @@
 {
   "name": "twitterapi-docs-mcp",
   "version": "1.7.8",
-  "description": "DEPRECATED: Renamed to twitterapi-io-mcp. Compatibility wrapper for the TwitterAPI.io MCP server.",
+  "description": "Deprecated. TwitterAPI.io shut down on December 19, 2026. This wrapper and twitterapi-io-mcp are no longer maintained.",
   "main": "index.js",
   "type": "module",
   "bin": {

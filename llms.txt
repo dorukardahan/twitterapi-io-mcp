@@ -1,6 +1,6 @@
 # twitterapi-io-mcp
 
-> MCP server providing offline access to TwitterAPI.io documentation for AI assistants. 67 endpoints, 19 pages, 21 blogs. No API key required.
+> TwitterAPI.io permanently shut down on December 19, 2026. This MCP server is no longer maintained. Use the offline snapshot for historical reference only.
 
 ## Docs
 

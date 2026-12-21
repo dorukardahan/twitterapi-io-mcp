@@ -1,5 +1,7 @@
 # TwitterAPI.io MCP Tool Recipes
 
+> TwitterAPI.io permanently shut down on December 19, 2026. This MCP server is no longer maintained. Use the offline snapshot for historical reference only.
+
 This repository publishes an MCP (Model Context Protocol) server that bundles an **offline snapshot** of TwitterAPI.io documentation and exposes it via tools.
 
 The examples below are written as **tool-call recipes** so an AI assistant (or a developer driving an MCP client) can reliably chain calls.
@@ -451,7 +453,7 @@ Use `get_twitterapi_url` with a full URL or a relative path.
 }
 ```
 
-If it’s not found in the snapshot, you can request a safe live fetch (twitterapi.io / docs.twitterapi.io only):
+The former live fetch option is shown here for historical reference only. Leave it disabled.
 
 ```json
 {

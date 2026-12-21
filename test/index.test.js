@@ -581,6 +581,16 @@ describe('MCP Protocol Integration', () => {
 
     try {
       await client.connect(transport);
+      assert.match(client.getInstructions(), /TwitterAPI\.io permanently shut down on December 19, 2026/);
+      assert.match(client.getInstructions(), /no longer maintained/);
+
+      const missing = await client.callTool({
+        name: 'get_twitterapi_url',
+        arguments: { url: '/missing-archive-test-page' }
+      });
+      assert.strictEqual(missing.isError, true);
+      assert.match(missing.content[0].text, /offline snapshot/);
+      assert.doesNotMatch(missing.content[0].text, /fetch_live|npm run scrape/);
 
       const tools = await client.listTools();
       assert.ok(tools.tools.some(t => t.name === 'get_twitterapi_pricing'));
@@ -588,6 +598,13 @@ describe('MCP Protocol Integration', () => {
       const pricing = await client.callTool({ name: 'get_twitterapi_pricing', arguments: {} });
       assert.ok(pricing.structuredContent, 'Expected structuredContent in tool result');
       assert.strictEqual(typeof pricing.structuredContent.markdown, 'string');
+      assert.match(pricing.structuredContent.markdown, /All prices below are historical/);
+      const auth = await client.callTool({ name: 'get_twitterapi_auth', arguments: {} });
+      assert.match(auth.structuredContent.markdown, /Do not send credentials/);
+      for (const name of ['pricing', 'authentication']) {
+        const guide = await client.readResource({ uri: `twitterapi://guides/${name}` });
+        assert.match(guide.contents[0].text, /no longer maintained/);
+      }
 
       const page = await client.callTool({
         name: 'get_twitterapi_url',
