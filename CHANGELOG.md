@@ -1,3 +1,7 @@
+## 1.7.9
+
+- fix: end MCP maintenance after TwitterAPI.io shut down on December 19, 2026
+
 ## 1.7.8
 
 - fix: align active endpoints with current OpenAPI
